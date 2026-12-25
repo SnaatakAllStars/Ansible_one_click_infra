@@ -1,0 +1,38 @@
+---
+- name: Load OS vars
+  ansible.builtin.include_vars: "{{ ansible_os_family }}.yml"
+
+- name: Install Redis (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name: "{{ redis_package_name }}"
+    state: present
+    update_cache: yes
+  when: ansible_os_family == "Debian"
+
+- name: Install Redis (RedHat/RHEL/Amazon Linux)
+  ansible.builtin.yum:
+    name: "{{ redis_package_name }}"
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Deploy Redis config
+  ansible.builtin.template:
+    src: redis.conf.j2
+    dest: "{{ redis_config_path }}"
+    mode: "0640"
+  notify: Restart Redis service
+
+- name: Flush handlers before verification
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure Redis is running
+  ansible.builtin.service:
+    name: "{{ redis_service_name }}"
+    state: started
+    enabled: yes
+
+- name: Verify Redis responds
+  ansible.builtin.command: "redis-cli -p {{ redis_port }} ping"
+  register: ping_out
+  changed_when: false
+  failed_when: "'PONG' not in ping_out.stdout"

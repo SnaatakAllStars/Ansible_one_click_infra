@@ -1,0 +1,4 @@
+---
+redis_package_name: "redis6"
+redis_service_name: "redis6"
+redis_config_path: "/etc/redis/redis.conf"
