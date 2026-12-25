@@ -1,0 +1,8 @@
+---
+postgres_packages:
+  - postgresql
+  - postgresql-contrib
+  - python3-psycopg2
+  - acl
+postgres_service_name: "postgresql"
+postgres_conf_dir: "/etc/postgresql/{{ postgres_version }}/main"
