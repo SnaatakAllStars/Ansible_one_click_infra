@@ -1,0 +1,7 @@
+---
+- name: Reload systemd and restart salary-api
+  ansible.builtin.systemd:
+    name: salary-api
+    daemon_reload: true
+    state: restarted
+    enabled: true

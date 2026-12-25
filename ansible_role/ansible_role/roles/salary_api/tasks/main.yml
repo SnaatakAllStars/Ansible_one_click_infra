@@ -1,0 +1,146 @@
+---
+- name: Check supported OS and architecture
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family in ["Debian", "RedHat"]
+      - ansible_architecture in ["x86_64", "aarch64"]
+    fail_msg: "Salary API requires Ubuntu/Debian or RedHat on x86_64 or aarch64."
+
+- name: Load OS vars
+  ansible.builtin.include_vars: "{{ ansible_os_family }}.yml"
+
+- name: Install packages on Ubuntu
+  ansible.builtin.apt:
+    name: "{{ salary_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_os_family == "Debian"
+
+- name: Install packages on RedHat
+  ansible.builtin.dnf:
+    name: "{{ salary_packages }}"
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Check ScyllaDB connection
+  ansible.builtin.wait_for:
+    host: "{{ scylla_host }}"
+    port: "{{ scylla_port }}"
+    timeout: 30
+
+- name: Check Redis connection
+  ansible.builtin.wait_for:
+    host: "{{ redis_host }}"
+    port: "{{ redis_port }}"
+    timeout: 30
+
+- name: Clone Salary API repository
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ app_dir }}"
+    version: "{{ repo_version }}"
+  become_user: "{{ app_user }}"
+  register: salary_repo
+
+- name: Create configuration directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}/deployment-config"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0750"
+
+- name: Write application configuration
+  ansible.builtin.template:
+    src: application.yml.j2
+    dest: "{{ app_dir }}/deployment-config/application.yml"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0640"
+  no_log: true
+  notify: Reload systemd and restart salary-api
+
+- name: Create migrate directory
+  ansible.builtin.file:
+    path: "{{ migrate_install_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Download migrate
+  ansible.builtin.get_url:
+    url: "https://github.com/golang-migrate/migrate/releases/download/v{{ migrate_version }}/migrate.linux-{{ migrate_arch }}.tar.gz"
+    dest: "/tmp/migrate-{{ migrate_version }}-{{ migrate_arch }}.tar.gz"
+    mode: "0644"
+
+- name: Extract migrate
+  ansible.builtin.unarchive:
+    src: "/tmp/migrate-{{ migrate_version }}-{{ migrate_arch }}.tar.gz"
+    dest: "{{ migrate_install_dir }}"
+    remote_src: true
+    creates: "{{ migrate_install_dir }}/migrate"
+
+- name: Write migration configuration
+  ansible.builtin.template:
+    src: migration.json.j2
+    dest: "{{ app_dir }}/deployment-config/migration.json"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0640"
+  no_log: true
+
+- name: Run database migrations
+  ansible.builtin.shell: >
+    {{ migrate_install_dir }}/migrate -source file://migration
+    -database "$(jq -r '.database' deployment-config/migration.json)" up
+  args:
+    chdir: "{{ app_dir }}"
+  become_user: "{{ app_user }}"
+  register: migration_result
+  changed_when: "'no change' not in (migration_result.stdout ~ migration_result.stderr)"
+  no_log: "{{ scylla_user | length > 0 }}"
+
+- name: Check if Salary API JAR exists
+  ansible.builtin.stat:
+    path: "{{ app_dir }}/{{ app_jar }}"
+  register: salary_jar
+
+- name: Build Salary API
+  ansible.builtin.command: mvn clean package -DskipTests
+  args:
+    chdir: "{{ app_dir }}"
+  environment:
+    JAVA_HOME: "{{ salary_java_home }}"
+  become_user: "{{ app_user }}"
+  when: salary_repo.changed or not salary_jar.stat.exists
+  notify: Reload systemd and restart salary-api
+
+- name: Install Salary API service
+  ansible.builtin.template:
+    src: salary-api.service.j2
+    dest: /etc/systemd/system/salary-api.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd and restart salary-api
+
+- name: Flush handlers before health check
+  ansible.builtin.meta: flush_handlers
+
+- name: Start Salary API
+  ansible.builtin.systemd:
+    name: salary-api
+    state: started
+    enabled: true
+
+- name: Check Salary API health
+  ansible.builtin.uri:
+    url: "{{ health_url }}"
+    status_code: 200
+    return_content: true
+  register: health_result
+  retries: 20
+  delay: 5
+  until:
+    - health_result.status | default(0) == 200
+    - health_result.json.status | default('') == "UP"

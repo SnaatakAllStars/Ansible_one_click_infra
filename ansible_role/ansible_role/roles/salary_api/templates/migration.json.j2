@@ -1,0 +1,3 @@
+{
+  "database": "cassandra://{{ scylla_host }}:{{ scylla_port }}/{{ scylla_keyspace }}{% if scylla_user %}?username={{ scylla_user | urlencode }}&password={{ scylla_password | urlencode }}{% endif %}"
+}

@@ -1,0 +1,12 @@
+---
+salary_packages:
+  - git
+  - tar
+  - gzip
+  - make
+  - jq
+  - maven
+  - acl
+  - java-17-openjdk-devel
+
+salary_java_home: /usr/lib/jvm/java-17-openjdk

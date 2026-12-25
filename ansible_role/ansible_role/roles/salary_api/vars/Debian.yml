@@ -1,0 +1,13 @@
+---
+salary_packages:
+  - git
+  - curl
+  - tar
+  - gzip
+  - make
+  - jq
+  - maven
+  - acl
+  - openjdk-17-jdk
+
+salary_java_home: "/usr/lib/jvm/java-17-openjdk-{{ migrate_arch }}"

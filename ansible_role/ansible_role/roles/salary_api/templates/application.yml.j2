@@ -1,0 +1,31 @@
+server:
+  port: {{ app_port }}
+
+spring:
+  cassandra:
+    keyspace-name: "{{ scylla_keyspace }}"
+    contact-points: "{{ scylla_host }}"
+    port: {{ scylla_port }}
+    local-datacenter: "{{ scylla_datacenter }}"
+{% if scylla_user %}
+    username: {{ scylla_user | to_json }}
+    password: {{ scylla_password | to_json }}
+{% endif %}
+
+  data:
+    redis:
+      host: "{{ redis_host }}"
+      port: {{ redis_port }}
+{% if redis_password %}
+      password: {{ redis_password | to_json }}
+{% endif %}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,metrics
+
+springdoc:
+  swagger-ui:
+    path: /salary-documentation
