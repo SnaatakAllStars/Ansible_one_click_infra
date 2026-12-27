@@ -1,0 +1,75 @@
+---
+- name: Install prerequisites (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name:
+      - curl
+      - git
+      - ca-certificates
+    state: present
+    update_cache: true
+  when: ansible_os_family == "Debian"
+
+- name: Install prerequisites (RedHat)
+  ansible.builtin.dnf:
+    name:
+      - curl
+      - git
+      - ca-certificates
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Setup NodeSource repo (Debian/Ubuntu)
+  ansible.builtin.shell: |
+    curl -fsSL https://deb.nodesource.com/setup_{{ nodejs_major_version }}.x | bash -
+  args:
+    creates: /etc/apt/sources.list.d/nodesource.list
+  when: ansible_os_family == "Debian"
+
+- name: Setup NodeSource repo (RedHat)
+  ansible.builtin.shell: |
+    curl -fsSL https://rpm.nodesource.com/setup_{{ nodejs_major_version }}.x | bash -
+  args:
+    creates: /etc/yum.repos.d/nodesource-nodejs.repo
+  when: ansible_os_family == "RedHat"
+
+- name: Install Node.js
+  ansible.builtin.package:
+    name: nodejs
+    state: present
+
+- name: Clone frontend repository
+  ansible.builtin.git:
+    repo: "{{ frontend_repo_url }}"
+    dest: "{{ frontend_app_dir }}"
+    version: "{{ frontend_repo_version }}"
+    force: true
+  notify: Restart otms-frontend
+
+- name: Install npm dependencies
+  ansible.builtin.command: npm install
+  args:
+    chdir: "{{ frontend_app_dir }}"
+
+- name: Build frontend application
+  ansible.builtin.command: npm run build
+  args:
+    chdir: "{{ frontend_app_dir }}"
+  environment:
+    NODE_OPTIONS: "--openssl-legacy-provider"
+  notify: Restart otms-frontend
+
+- name: Create systemd service for frontend
+  ansible.builtin.template:
+    src: otms-frontend.service.j2
+    dest: "/etc/systemd/system/{{ frontend_app_name }}.service"
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart otms-frontend
+
+- name: Ensure frontend service is started and enabled
+  ansible.builtin.systemd:
+    name: "{{ frontend_app_name }}"
+    state: started
+    enabled: true
+    daemon_reload: true

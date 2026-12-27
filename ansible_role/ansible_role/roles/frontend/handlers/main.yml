@@ -1,0 +1,9 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart otms-frontend
+  ansible.builtin.systemd:
+    name: "{{ frontend_app_name }}"
+    state: restarted

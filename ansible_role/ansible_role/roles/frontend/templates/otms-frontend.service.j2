@@ -1,0 +1,15 @@
+[Unit]
+Description=OTMS Frontend Service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory={{ frontend_app_dir }}
+Environment=PORT={{ frontend_port }}
+Environment=NODE_OPTIONS=--openssl-legacy-provider
+ExecStart=/usr/bin/npm start
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

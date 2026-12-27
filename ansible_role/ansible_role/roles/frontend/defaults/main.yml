@@ -1,0 +1,7 @@
+---
+frontend_app_name: otms-frontend
+frontend_app_dir: /opt/otms-frontend
+frontend_repo_url: "https://github.com/OT-MICROSERVICES/frontend.git"
+frontend_repo_version: "main"
+frontend_port: 3000
+nodejs_major_version: "20"
