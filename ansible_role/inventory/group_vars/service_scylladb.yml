@@ -1,0 +1,4 @@
+---
+scylla_cluster_name: "otms-cluster"
+scylla_keyspace: "{{ otms_scylla_keyspace }}"
+scylla_port: "{{ otms_scylla_port }}"

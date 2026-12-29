@@ -1,0 +1,6 @@
+---
+- name: Restart scylla-server
+  ansible.builtin.systemd:
+    name: scylla-server
+    state: restarted
+    daemon_reload: true

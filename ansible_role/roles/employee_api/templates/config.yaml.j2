@@ -1,0 +1,13 @@
+---
+scylladb:
+  host:
+    - "{{ scylla_host }}:{{ scylla_port }}"
+  username: "{{ scylla_user }}"
+  password: "{{ scylla_password }}"
+  keyspace: "{{ scylla_keyspace }}"
+
+redis:
+  enabled: {{ redis_enabled | lower }}
+  host: "{{ redis_host }}:{{ redis_port }}"
+  password: "{{ redis_password }}"
+  database: {{ redis_database }}

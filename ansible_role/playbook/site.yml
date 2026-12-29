@@ -1,0 +1,51 @@
+---
+# Phase 1: Databases and cache
+- name: Deploy and initialize PostgreSQL database
+  hosts: service_postgres
+  become: true
+  roles:
+    - role: postgres
+
+- name: Deploy and verify Redis cache
+  hosts: service_redis
+  become: true
+  roles:
+    - role: redis
+
+- name: Deploy and initialize ScyllaDB with keyspace and tables
+  hosts: service_scylladb
+  become: true
+  roles:
+    - role: scylladb
+
+# Phase 2: Backend microservices and worker
+- name: Deploy Attendance API
+  hosts: service_attendance
+  become: true
+  roles:
+    - role: attendance
+
+- name: Deploy Employee API
+  hosts: service_employee
+  become: true
+  roles:
+    - role: employee_api
+
+- name: Deploy Salary API
+  hosts: service_salary
+  become: true
+  roles:
+    - role: salary_api
+
+- name: Deploy Notification Worker with local Elasticsearch
+  hosts: service_notification
+  become: true
+  roles:
+    - role: notification_worker
+
+# Phase 3: Frontend
+- name: Deploy OTMS Frontend
+  hosts: service_frontend
+  become: true
+  roles:
+    - role: frontend

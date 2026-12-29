@@ -1,0 +1,17 @@
+---
+- name: Restart postgresql
+  ansible.builtin.service:
+    name: "{{ postgresql_service_name }}"
+    state: restarted
+
+- name: Restart redis
+  ansible.builtin.service:
+    name: "{{ redis_service_name }}"
+    state: restarted
+
+- name: Reload systemd and restart attendance-api
+  ansible.builtin.systemd:
+    name: attendance-api
+    daemon_reload: true
+    state: restarted
+    enabled: true

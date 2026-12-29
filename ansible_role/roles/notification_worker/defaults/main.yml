@@ -1,0 +1,33 @@
+---
+app_name: notification-worker
+app_user: notification
+app_group: notification
+
+app_home: /opt/notification-worker
+app_config_dir: /etc/notification-worker
+app_log_dir: /var/log/notification-worker
+
+app_repo: https://github.com/OT-MICROSERVICES/notification-worker.git
+app_branch: main
+app_mode: scheduled
+
+python_version: python3
+venv_path: "{{ app_home }}/venv"
+
+service_name: notification-worker
+service_state: started
+service_enabled: true
+app_config_file: "{{ app_config_dir }}/config.yaml"
+
+smtp_from: ""
+smtp_username: ""
+smtp_password: ""
+smtp_server: ""
+smtp_port: 587
+
+elastic_cluster_name: otms-notification
+elastic_host: "127.0.0.1"
+elastic_port: 9200
+elastic_heap_size: "256m"
+elastic_username: "elastic"
+elastic_password: "changeme"

@@ -1,0 +1,26 @@
+---
+repo_url: "https://github.com/OT-MICROSERVICES/employee-api.git"
+repo_version: "main"
+
+app_name: "employee-api"
+app_user: "{{ ansible_user | default('ubuntu' if ansible_os_family == 'Debian' else 'ec2-user') }}"
+app_group: "{{ app_user }}"
+app_dir: "/home/{{ app_user }}/employee-api"
+app_config_dir: "/etc/employee-api"
+app_port: 8080
+health_url: "http://127.0.0.1:{{ app_port }}/api/v1/employee/health"
+
+go_version: "1.20.14"
+go_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
+
+scylla_host: "127.0.0.1"
+scylla_port: 9042
+scylla_keyspace: "employee_db"
+scylla_user: ""
+scylla_password: ""
+
+redis_enabled: true
+redis_host: "127.0.0.1"
+redis_port: 6379
+redis_password: ""
+redis_database: 0

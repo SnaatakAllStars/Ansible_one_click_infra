@@ -1,0 +1,16 @@
+cluster_name: "{{ scylla_cluster_name }}"
+num_tokens: 256
+commitlog_sync: periodic
+commitlog_sync_period_in_ms: 10000
+commitlog_segment_size_in_mb: 32
+seed_provider:
+  - class_name: org.apache.cassandra.locator.SimpleSeedProvider
+    parameters:
+      - seeds: "{{ scylla_seeds }}"
+listen_address: {{ scylla_listen_address }}
+rpc_address: {{ scylla_rpc_address }}
+native_transport_port: {{ scylla_port }}
+endpoint_snitch: GossipingPropertyFileSnitch
+api_address: 127.0.0.1
+api_port: 10000
+developer_mode: true

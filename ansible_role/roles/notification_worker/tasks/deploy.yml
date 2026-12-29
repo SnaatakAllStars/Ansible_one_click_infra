@@ -1,0 +1,27 @@
+---
+- name: Clone notification worker repository
+  ansible.builtin.git:
+    repo: "{{ app_repo }}"
+    dest: "{{ app_home }}/source"
+    version: "{{ app_branch }}"
+    update: true
+    force: false
+  become: true
+  become_user: "{{ app_user }}"
+  notify: Restart notification worker
+
+- name: Create Python virtual environment
+  ansible.builtin.command:
+    cmd: "{{ python_version }} -m venv {{ venv_path }}"
+    creates: "{{ venv_path }}/bin/activate"
+  become: true
+  become_user: "{{ app_user }}"
+
+- name: Install Python dependencies
+  ansible.builtin.pip:
+    requirements: "{{ app_home }}/source/requirements.txt"
+    virtualenv: "{{ venv_path }}"
+    state: present
+  become: true
+  become_user: "{{ app_user }}"
+  notify: Restart notification worker

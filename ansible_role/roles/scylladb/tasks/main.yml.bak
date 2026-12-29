@@ -1,0 +1,106 @@
+---
+- name: Install ScyllaDB prerequisites (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name:
+      - curl
+      - gnupg
+      - apt-transport-https
+      - ca-certificates
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_os_family == "Debian"
+
+- name: Download ScyllaDB apt repository (Debian/Ubuntu)
+  ansible.builtin.get_url:
+    url: "https://downloads.scylladb.com/deb/ubuntu/scylla-{{ scylla_version }}.list"
+    dest: "/etc/apt/sources.list.d/scylla.list"
+    mode: "0644"
+  when: ansible_os_family == "Debian"
+
+- name: Add ScyllaDB GPG key (Debian/Ubuntu)
+  ansible.builtin.command:
+    cmd: >-
+      gpg --homedir /tmp --no-default-keyring
+      --keyring /etc/apt/keyrings/scylladb.gpg
+      --keyserver hkp://keyserver.ubuntu.com:80
+      --recv-keys d0a112e067426ab2
+    creates: /etc/apt/keyrings/scylladb.gpg
+  when: ansible_os_family == "Debian"
+
+- name: Install ScyllaDB (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name: scylla
+    state: present
+    update_cache: true
+  when: ansible_os_family == "Debian"
+
+- name: Download ScyllaDB yum repository (RedHat)
+  ansible.builtin.get_url:
+    url: "https://downloads.scylladb.com/rpm/centos/scylla-{{ scylla_version }}.repo"
+    dest: "/etc/yum.repos.d/scylla.repo"
+    mode: "0644"
+  when: ansible_os_family == "RedHat"
+
+- name: Install ScyllaDB (RedHat)
+  ansible.builtin.dnf:
+    name: scylla
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Deploy scylla.yaml configuration
+  ansible.builtin.template:
+    src: scylla.yaml.j2
+    dest: /etc/scylla/scylla.yaml
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart scylla-server
+
+- name: Configure cassandra-rackdc.properties for snitch
+  ansible.builtin.copy:
+    dest: /etc/scylla/cassandra-rackdc.properties
+    content: |
+      dc={{ scylla_datacenter | default('datacenter1') }}
+      rack=rack1
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart scylla-server
+
+- name: Enable and start scylla-server
+  ansible.builtin.systemd:
+    name: scylla-server
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Flush handlers before CQL initialization
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for ScyllaDB native transport port
+  ansible.builtin.wait_for:
+    host: "{{ scylla_rpc_address }}"
+    port: "{{ scylla_port }}"
+    timeout: 90
+  when: not ansible_check_mode
+
+- name: Create keyspace and OTMS tables in ScyllaDB
+  ansible.builtin.command:
+    cmd: >-
+      cqlsh {{ scylla_rpc_address }} {{ scylla_port }} -e "
+      CREATE KEYSPACE IF NOT EXISTS {{ scylla_keyspace }}
+      WITH replication = {'class': 'SimpleStrategy', 'replication_factor': {{ scylla_replication_factor }}};
+      CREATE TABLE IF NOT EXISTS {{ scylla_keyspace }}.employee_info (
+        id text, name text, designation text, department text,
+        joining_date date, address text, office_location text,
+        status text, email text, phone_number text,
+        PRIMARY KEY (id, joining_date)
+      ) WITH CLUSTERING ORDER BY (joining_date DESC);
+      CREATE TABLE IF NOT EXISTS {{ scylla_keyspace }}.employee_salary (
+        id text, process_date text, name text, salary float, status text,
+        PRIMARY KEY (id, process_date)
+      ) WITH CLUSTERING ORDER BY (process_date DESC);"
+  register: scylla_init
+  changed_when: false
+  when: not ansible_check_mode

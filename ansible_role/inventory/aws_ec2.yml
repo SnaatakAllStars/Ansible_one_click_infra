@@ -1,0 +1,28 @@
+---
+plugin: amazon.aws.aws_ec2
+regions:
+  - ap-south-1
+filters:
+  instance-state-name: running
+  "tag:Service":
+    - bastion
+    - postgres
+    - redis
+    - scylladb
+    - attendance
+    - employee
+    - salary
+    - notification
+    - frontend
+hostnames:
+  - private-ip-address
+keyed_groups:
+  - key: ec2_tags.Service | lower
+    prefix: service
+    separator: "_"
+  - key: ec2_tags.OS | default('ubuntu') | lower
+    prefix: os
+    separator: "_"
+compose:
+  ansible_host: private_ip_address
+  ec2_public_ip: public_ip_address

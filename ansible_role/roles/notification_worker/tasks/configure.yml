@@ -1,0 +1,38 @@
+---
+- name: Validate required application configuration
+  ansible.builtin.assert:
+    that:
+      - smtp_from | length > 0
+      - smtp_username | length > 0
+      - smtp_password | length > 0
+      - smtp_server | length > 0
+      - elastic_username | length > 0
+      - elastic_password | length > 0
+      - elastic_host | length > 0
+    fail_msg: "Required SMTP or Elasticsearch configuration is missing."
+
+- name: Deploy application configuration
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ app_config_file }}"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0640"
+  no_log: true
+  notify: Restart notification worker
+
+- name: Deploy systemd service file
+  ansible.builtin.template:
+    src: notification-worker.service.j2
+    dest: "/etc/systemd/system/{{ service_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart notification worker
+
+- name: Ensure notification worker is enabled and running
+  ansible.builtin.systemd:
+    name: "{{ service_name }}"
+    enabled: "{{ service_enabled }}"
+    state: "{{ service_state }}"
+    daemon_reload: true

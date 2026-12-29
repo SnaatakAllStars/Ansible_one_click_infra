@@ -1,0 +1,90 @@
+---
+- name: Add Elasticsearch GPG key (Ubuntu/Debian)
+  ansible.builtin.apt_key:
+    url: https://artifacts.elastic.co/GPG-KEY-elasticsearch
+    state: present
+  when: ansible_os_family == "Debian"
+
+- name: Add Elasticsearch 7.x apt repository (Ubuntu/Debian)
+  ansible.builtin.apt_repository:
+    repo: "deb https://artifacts.elastic.co/packages/7.x/apt stable main"
+    state: present
+    filename: elastic-7.x
+  when: ansible_os_family == "Debian"
+
+- name: Install Elasticsearch (Ubuntu/Debian)
+  ansible.builtin.apt:
+    name: elasticsearch
+    state: present
+    update_cache: true
+  when: ansible_os_family == "Debian"
+
+- name: Import Elasticsearch GPG key (RedHat)
+  ansible.builtin.rpm_key:
+    state: present
+    key: https://artifacts.elastic.co/GPG-KEY-elasticsearch
+  when: ansible_os_family == "RedHat"
+
+- name: Add Elasticsearch 7.x yum repository (RedHat)
+  ansible.builtin.yum_repository:
+    name: elasticsearch-7.x
+    description: Elasticsearch repository for 7.x packages
+    baseurl: https://artifacts.elastic.co/packages/7.x/yum
+    gpgcheck: true
+    gpgkey: https://artifacts.elastic.co/GPG-KEY-elasticsearch
+    enabled: true
+  when: ansible_os_family == "RedHat"
+
+- name: Install Elasticsearch (RedHat)
+  ansible.builtin.dnf:
+    name: elasticsearch
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Configure Elasticsearch
+  ansible.builtin.template:
+    src: elasticsearch.yml.j2
+    dest: /etc/elasticsearch/elasticsearch.yml
+    owner: root
+    group: elasticsearch
+    mode: "0660"
+  notify: Restart elasticsearch
+
+- name: Set Elasticsearch JVM heap size
+  ansible.builtin.copy:
+    dest: /etc/elasticsearch/jvm.options.d/heap.options
+    content: |
+      -Xms{{ elastic_heap_size }}
+      -Xmx{{ elastic_heap_size }}
+    owner: root
+    group: elasticsearch
+    mode: "0644"
+  notify: Restart elasticsearch
+
+- name: Enable and start Elasticsearch service
+  ansible.builtin.systemd:
+    name: elasticsearch
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Flush handlers before Elasticsearch port check
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for local Elasticsearch port
+  ansible.builtin.wait_for:
+    host: "{{ elastic_host }}"
+    port: "{{ elastic_port }}"
+    timeout: 60
+  when: not ansible_check_mode
+
+- name: Ensure employee-management index exists in Elasticsearch
+  ansible.builtin.uri:
+    url: "http://{{ elastic_host }}:{{ elastic_port }}/employee-management"
+    method: PUT
+    status_code:
+      - 200
+      - 400
+  register: es_index_result
+  changed_when: es_index_result.status == 200
+  when: not ansible_check_mode

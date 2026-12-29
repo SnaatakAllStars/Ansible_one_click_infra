@@ -1,0 +1,12 @@
+---
+- name: Install OS dependencies and create user
+  ansible.builtin.import_tasks: install.yml
+
+- name: Install and configure local Elasticsearch
+  ansible.builtin.import_tasks: elasticsearch.yml
+
+- name: Deploy notification worker application
+  ansible.builtin.import_tasks: deploy.yml
+
+- name: Configure and start notification worker
+  ansible.builtin.import_tasks: configure.yml

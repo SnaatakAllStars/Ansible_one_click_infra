@@ -1,0 +1,4 @@
+---
+redis_maxmemory: "{{ redis_envs[deploy_env].maxmemory }}"
+redis_maxmemory_policy: "{{ redis_envs[deploy_env].maxmemory_policy }}"
+redis_appendonly: "{{ redis_envs[deploy_env].appendonly }}"

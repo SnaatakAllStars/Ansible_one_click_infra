@@ -1,0 +1,133 @@
+---
+- name: Install prerequisites (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name:
+      - git
+      - curl
+      - tar
+      - gzip
+      - acl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_os_family == "Debian"
+
+- name: Install prerequisites (RedHat)
+  ansible.builtin.dnf:
+    name:
+      - git
+      - curl
+      - tar
+      - gzip
+      - acl
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Check installed Go binary
+  ansible.builtin.stat:
+    path: /usr/local/go/bin/go
+  register: go_bin
+
+- name: Download Go toolchain
+  ansible.builtin.get_url:
+    url: "https://go.dev/dl/go{{ go_version }}.linux-{{ go_arch }}.tar.gz"
+    dest: "/tmp/go{{ go_version }}.linux-{{ go_arch }}.tar.gz"
+    mode: "0644"
+  when: not go_bin.stat.exists
+
+- name: Extract Go toolchain to /usr/local
+  ansible.builtin.unarchive:
+    src: "/tmp/go{{ go_version }}.linux-{{ go_arch }}.tar.gz"
+    dest: /usr/local
+    remote_src: true
+    creates: /usr/local/go/bin/go
+  when: not go_bin.stat.exists
+
+- name: Wait for ScyllaDB connection
+  ansible.builtin.wait_for:
+    host: "{{ scylla_host }}"
+    port: "{{ scylla_port }}"
+    timeout: 30
+  when: not ansible_check_mode
+
+- name: Wait for Redis connection
+  ansible.builtin.wait_for:
+    host: "{{ redis_host }}"
+    port: "{{ redis_port }}"
+    timeout: 30
+  when:
+    - redis_enabled | bool
+    - not ansible_check_mode
+
+- name: Clone Employee API repository
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ app_dir }}"
+    version: "{{ repo_version }}"
+    force: true
+  become: true
+  become_user: "{{ app_user }}"
+  register: employee_repo
+
+- name: Create Employee API config directory
+  ansible.builtin.file:
+    path: "{{ app_config_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0750"
+
+- name: Deploy Employee API config.yaml
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ app_config_dir }}/config.yaml"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0640"
+  no_log: true
+  notify: Reload systemd and restart employee-api
+
+- name: Check if Employee API binary exists
+  ansible.builtin.stat:
+    path: "{{ app_dir }}/employee-api"
+  register: employee_bin
+
+- name: Build Employee API binary
+  ansible.builtin.command:
+    cmd: /usr/local/go/bin/go build -o employee-api main.go
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ app_user }}"
+  when:
+    - not ansible_check_mode
+    - employee_repo.changed or not employee_bin.stat.exists
+  changed_when: true
+  notify: Reload systemd and restart employee-api
+
+- name: Deploy Employee API systemd service
+  ansible.builtin.template:
+    src: employee-api.service.j2
+    dest: "/etc/systemd/system/{{ app_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd and restart employee-api
+
+- name: Flush handlers before health check
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure Employee API service is enabled and running
+  ansible.builtin.systemd:
+    name: "{{ app_name }}"
+    state: started
+    enabled: true
+
+- name: Verify Employee API health endpoint
+  ansible.builtin.uri:
+    url: "{{ health_url }}"
+    status_code: 200
+  register: employee_health
+  retries: 15
+  delay: 4
+  until: employee_health.status | default(0) == 200
+  when: not ansible_check_mode

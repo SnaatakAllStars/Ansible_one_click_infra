@@ -1,0 +1,10 @@
+---
+scylla_host: "{{ scylla_private_ip }}"
+scylla_port: "{{ otms_scylla_port }}"
+scylla_keyspace: "{{ otms_scylla_keyspace }}"
+scylla_user: "{{ otms_scylla_user }}"
+scylla_password: "{{ otms_scylla_password }}"
+redis_enabled: true
+redis_host: "{{ redis_private_ip }}"
+redis_port: "{{ otms_redis_port }}"
+redis_password: "{{ otms_redis_password }}"

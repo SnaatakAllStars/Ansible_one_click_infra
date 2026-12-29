@@ -1,0 +1,17 @@
+[Unit]
+Description=Attendance API Gunicorn Service
+After=network.target
+Wants=network.target
+
+[Service]
+User={{ app_user }}
+Group={{ app_group }}
+WorkingDirectory={{ app_dir }}
+
+ExecStart={{ gunicorn_bin_path.stdout }} {{ app_module }} --log-config {{ app_dir }}/{{ log_config_file }} --bind {{ app_bind }}
+
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

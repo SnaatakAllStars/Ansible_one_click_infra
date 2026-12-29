@@ -1,0 +1,11 @@
+---
+profile: moderate
+exclude_paths:
+  - .git/
+  - .cache/
+skip_list:
+  - var-naming[no-role-prefix]
+  - command-instead-of-module
+  - risky-shell-pipe
+  - no-changed-when
+  - partial-become[task]

@@ -1,0 +1,10 @@
+---
+smtp_from: "noreply@example.com"
+smtp_username: "noreply@example.com"
+smtp_password: "change-me-in-vault"
+smtp_server: "smtp.gmail.com"
+smtp_port: 587
+elastic_host: "127.0.0.1"
+elastic_port: 9200
+elastic_username: "elastic"
+elastic_password: "changeme"

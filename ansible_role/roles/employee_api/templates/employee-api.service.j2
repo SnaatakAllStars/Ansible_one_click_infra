@@ -1,0 +1,17 @@
+[Unit]
+Description=Employee API Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ app_user }}
+Group={{ app_group }}
+WorkingDirectory={{ app_dir }}
+Environment="GIN_MODE=release"
+ExecStart={{ app_dir }}/employee-api
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

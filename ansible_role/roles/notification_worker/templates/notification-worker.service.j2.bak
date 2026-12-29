@@ -1,0 +1,22 @@
+[Unit]
+Description=Notification Worker Service
+After=network-online.target elasticsearch.service
+Wants=network-online.target elasticsearch.service
+
+[Service]
+Type=simple
+User={{ app_user }}
+Group={{ app_group }}
+WorkingDirectory={{ app_home }}/source
+Environment="CONFIG_FILE={{ app_config_file }}"
+Environment="PYTHONDONTWRITEBYTECODE=1"
+Environment="PYTHONUNBUFFERED=1"
+ExecStart={{ venv_path }}/bin/python {{ app_home }}/source/notification_api.py --mode {{ app_mode }}
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

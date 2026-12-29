@@ -1,0 +1,8 @@
+cluster.name: {{ elastic_cluster_name }}
+node.name: node-1
+path.data: /var/lib/elasticsearch
+path.logs: /var/log/elasticsearch
+network.host: {{ elastic_host }}
+http.port: {{ elastic_port }}
+discovery.type: single-node
+xpack.security.enabled: false
