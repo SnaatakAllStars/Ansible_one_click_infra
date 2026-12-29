@@ -1,0 +1,4 @@
+.ansible/
+*.pem
+*.bak
+*.retry
