@@ -1,6 +1,6 @@
 ---
-# Ubuntu only: use "14" on Ubuntu 22.04 or "16" on Ubuntu 24.04
-postgres_version: "16"
+# Ubuntu 24.04 ships PostgreSQL 16, Ubuntu 22.04 ships 14
+postgres_version: "{{ '16' if (ansible_distribution_version | default('24.04')) is version('24.04', '>=') else '14' }}"
 postgres_listen_addresses: "*"
 postgres_port: 5432
 postgres_timezone: "UTC"
@@ -19,7 +19,7 @@ postgres_envs:
       - type: host
         database: dev_app_db
         user: dev_app_user
-        address: "10.0.0.0/16"
+        address: "10.0.0.0/22"
         method: scram-sha-256
   staging:
     max_connections: 100
@@ -31,7 +31,7 @@ postgres_envs:
       - type: host
         database: staging_app_db
         user: staging_app_user
-        address: "10.0.0.0/16"
+        address: "10.0.0.0/22"
         method: scram-sha-256
   prod:
     max_connections: 150
@@ -43,5 +43,13 @@ postgres_envs:
       - type: host
         database: prod_app_db
         user: prod_app_user
-        address: "10.0.0.0/16"
+        address: "10.0.0.0/22"
         method: scram-sha-256
+
+# Fallbacks (inventory/group_vars/service_postgres.yml overrides these)
+postgres_max_connections: "{{ postgres_envs[deploy_env | default('dev')].max_connections }}"
+postgres_shared_buffers: "{{ postgres_envs[deploy_env | default('dev')].shared_buffers }}"
+postgres_db_name: "{{ postgres_envs[deploy_env | default('dev')].db_name }}"
+postgres_db_user: "{{ postgres_envs[deploy_env | default('dev')].db_user }}"
+postgres_db_password: "{{ postgres_envs[deploy_env | default('dev')].db_password }}"
+postgres_hba_entries: "{{ postgres_envs[deploy_env | default('dev')].hba_entries }}"

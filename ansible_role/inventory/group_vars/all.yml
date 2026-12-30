@@ -1,8 +1,9 @@
 ---
 deploy_env: dev
 aws_region: ap-south-1
+otms_vpc_cidr: "10.0.0.0/22"
 
-ssh_key_path: "/home/ritu/Attendance+api+role/attendance-ansible/Allstar.pem"
+ssh_key_path: "{{ lookup('env', 'OTMS_SSH_KEY') | default('/home/ritu/Attendance+api+role/attendance-ansible/Allstar.pem', true) }}"
 bastion_user: "ubuntu"
 bastion_ip: "{{ hostvars[groups['service_bastion'][0]]['ec2_public_ip'] if (groups['service_bastion'] | default([]) | length > 0) else '127.0.0.1' }}"
 
@@ -30,3 +31,4 @@ otms_scylla_port: 9042
 otms_scylla_datacenter: "datacenter1"
 otms_scylla_user: ""
 otms_scylla_password: ""
+db_password: "attendance_password"

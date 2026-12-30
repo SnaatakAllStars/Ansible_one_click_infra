@@ -1,16 +1,7 @@
-# Managed by Ansible
-{% if ansible_os_family == 'Debian' %}
-data_directory = '/var/lib/postgresql/{{ postgres_version }}/main'
-hba_file = '{{ postgres_conf_dir }}/pg_hba.conf'
-ident_file = '{{ postgres_conf_dir }}/pg_ident.conf'
-unix_socket_directories = '/var/run/postgresql'
-{% else %}
-unix_socket_directories = '/var/run/postgresql, /tmp'
-{% endif %}
+# Managed by Ansible - OTMS settings, loaded through include_dir 'conf.d'
 listen_addresses = '{{ postgres_listen_addresses }}'
 port = {{ postgres_port }}
 max_connections = {{ postgres_max_connections }}
 shared_buffers = {{ postgres_shared_buffers }}
 timezone = '{{ postgres_timezone }}'
 password_encryption = '{{ postgres_auth_method }}'
-
