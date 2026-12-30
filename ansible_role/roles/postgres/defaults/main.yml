@@ -12,37 +12,37 @@ postgres_envs:
   dev:
     max_connections: 100
     shared_buffers: "128MB"
-    db_name: "dev_app_db"
-    db_user: "dev_app_user"
+    db_name: "attendance_db"
+    db_user: "attendance_user"
     db_password: "attendance_password"
     hba_entries:
       - type: host
-        database: dev_app_db
-        user: dev_app_user
+        database: attendance_db
+        user: attendance_user
         address: "10.0.0.0/22"
         method: scram-sha-256
   staging:
     max_connections: 100
     shared_buffers: "256MB"
-    db_name: "staging_app_db"
-    db_user: "staging_app_user"
+    db_name: "attendance_db"
+    db_user: "attendance_user"
     db_password: "attendance_password"
     hba_entries:
       - type: host
-        database: staging_app_db
-        user: staging_app_user
+        database: attendance_db
+        user: attendance_user
         address: "10.0.0.0/22"
         method: scram-sha-256
   prod:
     max_connections: 150
     shared_buffers: "256MB"
-    db_name: "prod_app_db"
-    db_user: "prod_app_user"
+    db_name: "attendance_db"
+    db_user: "attendance_user"
     db_password: "attendance_password"
     hba_entries:
       - type: host
-        database: prod_app_db
-        user: prod_app_user
+        database: attendance_db
+        user: attendance_user
         address: "10.0.0.0/22"
         method: scram-sha-256
 
