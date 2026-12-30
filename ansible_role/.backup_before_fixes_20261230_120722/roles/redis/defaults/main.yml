@@ -1,0 +1,25 @@
+---
+redis_port: 6379
+redis_bind_interface: 0.0.0.0
+redis_timeout: 0
+redis_loglevel: "notice"
+redis_logfile: "/var/log/redis/redis.log"
+redis_databases: 16
+redis_dir: "/var/lib/redis"
+redis_save:
+  - "900 1"
+  - "300 10"
+  - "60 10000"
+redis_envs:
+  dev:
+    maxmemory: "256mb"
+    maxmemory_policy: "allkeys-lru"
+    appendonly: "no"
+  staging:
+    maxmemory: "1gb"
+    maxmemory_policy: "allkeys-lru"
+    appendonly: "yes"
+  prod:
+    maxmemory: "4gb"
+    maxmemory_policy: "noeviction"
+    appendonly: "yes"

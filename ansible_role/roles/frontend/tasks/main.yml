@@ -52,6 +52,13 @@
       -exec sed -i -E 's#http://(localhost|127\.0\.0\.1):(8080|8081|8082)##g' {} +
   changed_when: true
 
+- name: Prefix backend API calls with the ALB API path (/employee/... becomes /api/v1/employee/...)
+  ansible.builtin.shell: |
+    find "{{ frontend_app_dir }}/src" -type f \( -name "*.js" -o -name "*.jsx" \) \
+      -exec sed -i -E "s#fetch\((['\"])/(employee|salary|attendance|notification)/#fetch(\1{{ frontend_api_prefix }}/\2/#g" {} +
+  when: frontend_api_prefix | length > 0
+  changed_when: true
+
 - name: Create 2GB swapfile for t3.micro build stability
   ansible.builtin.shell: |
     if ! swapon --show | grep -q '/swapfile'; then
@@ -65,7 +72,7 @@
     creates: /swapfile
 
 - name: Install npm dependencies
-  ansible.builtin.command: npm install
+  ansible.builtin.command: npm install --legacy-peer-deps --no-audit --no-fund
   args:
     chdir: "{{ frontend_app_dir }}"
 

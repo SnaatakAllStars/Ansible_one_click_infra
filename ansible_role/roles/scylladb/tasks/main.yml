@@ -24,7 +24,7 @@
       gpg --homedir /tmp --no-default-keyring
       --keyring /etc/apt/keyrings/scylladb.gpg
       --keyserver hkp://keyserver.ubuntu.com:80
-      --recv-keys d0a112e067426ab2
+      --recv-keys {{ scylla_gpg_keys | join(' ') }}
     creates: /etc/apt/keyrings/scylladb.gpg
   when: ansible_os_family == "Debian"
 

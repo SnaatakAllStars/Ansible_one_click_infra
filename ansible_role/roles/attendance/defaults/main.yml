@@ -11,7 +11,7 @@ run_local_db_services: false
 
 db_name: attendance_db
 db_user: attendance_user
-db_password: attendance_password
+db_password: "attendance_password"
 db_host: localhost
 db_port: 5432
 
@@ -22,3 +22,4 @@ redis_password: ""
 liquibase_version: "4.33.0"
 liquibase_install_dir: /opt/liquibase
 liquibase_changelog: "migration/db.changelog-master.xml"
+poetry_version: "1.8.3"

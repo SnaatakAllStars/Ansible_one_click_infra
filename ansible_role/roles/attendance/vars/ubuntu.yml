@@ -6,10 +6,7 @@ base_packages:
   - curl
   - build-essential
   - libpq-dev
-  - postgresql
-  - postgresql-contrib
   - postgresql-client
-  - redis-server
   - openjdk-17-jdk
   - libssl-dev
   - zlib1g-dev
@@ -18,3 +15,8 @@ base_packages:
   - libsqlite3-dev
   - libffi-dev
   - software-properties-common
+# Installed only when run_local_db_services is true
+local_db_packages:
+  - postgresql
+  - postgresql-contrib
+  - redis-server

@@ -1,0 +1,251 @@
+---
+- name: Resolve PostgreSQL private IP from AWS EC2 (postgresql/postgres tag)
+  ansible.builtin.command: >
+    aws ec2 describe-instances --region ap-south-1
+    --filters "Name=instance-state-name,Values=running" "Name=tag:Service,Values=postgresql,postgres"
+    --query "Reservations[0].Instances[0].PrivateIpAddress"
+    --output text
+  delegate_to: localhost
+  run_once: true
+  become: false
+  register: aws_pg_ip
+  changed_when: false
+  failed_when: false
+  when:
+    - groups['service_postgres'] | default([]) | length == 0
+    - groups['service_postgresql'] | default([]) | length == 0
+
+- name: Resolve Redis private IP from AWS EC2 (redis tag)
+  ansible.builtin.command: >
+    aws ec2 describe-instances --region ap-south-1
+    --filters "Name=instance-state-name,Values=running" "Name=tag:Service,Values=redis"
+    --query "Reservations[0].Instances[0].PrivateIpAddress"
+    --output text
+  delegate_to: localhost
+  run_once: true
+  become: false
+  register: aws_redis_ip
+  changed_when: false
+  failed_when: false
+  when:
+    - groups['service_redis'] | default([]) | length == 0
+
+- name: Set effective db_host and redis_host from inventory or AWS lookup
+  ansible.builtin.set_fact:
+    db_host: >-
+      {{
+        (groups['service_postgres'] | default([]) | map('extract', hostvars, 'ansible_host') | first)
+        | default(groups['service_postgresql'] | default([]) | map('extract', hostvars, 'ansible_host') | first)
+        | default((aws_pg_ip.stdout | default('') | trim) if (aws_pg_ip.stdout | default('') | trim) not in ['', 'None'] else hostvars['localhost']['resolved_db_host'])
+      }}
+    redis_host: >-
+      {{
+        (groups['service_redis'] | default([]) | map('extract', hostvars, 'ansible_host') | first)
+        | default((aws_redis_ip.stdout | default('') | trim) if (aws_redis_ip.stdout | default('') | trim) not in ['', 'None'] else hostvars['localhost']['resolved_redis_host'])
+      }}
+
+- name: Load OS-specific variables
+  ansible.builtin.include_vars: "{{ item }}"
+  with_first_found:
+    - "{{ role_path }}/vars/{{ ansible_facts['distribution'] | lower }}.yml"
+    - "{{ role_path }}/vars/{{ ansible_facts['os_family'] | lower }}.yml"
+
+- name: Install packages on Debian/Ubuntu
+  when: ansible_facts['os_family'] == 'Debian'
+  block:
+    - name: Install Ubuntu system dependencies and Java 17
+      ansible.builtin.apt:
+        name: "{{ base_packages }}"
+        state: present
+        update_cache: true
+
+    - name: Add deadsnakes PPA for Python 3.11
+      ansible.builtin.deb822_repository:
+        name: deadsnakes-ubuntu-ppa
+        types: deb
+        uris: https://ppa.launchpadcontent.net/deadsnakes/ppa/ubuntu
+        suites: "{{ ansible_facts['distribution_release'] }}"
+        components: main
+        signed_by: https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xF23C5A6CF475977595C89F51BA6932366A755776
+
+    - name: Install Python 3.11 on Ubuntu
+      ansible.builtin.apt:
+        name:
+          - python3.11
+          - python3.11-dev
+          - python3.11-venv
+        state: present
+        update_cache: true
+
+- name: Install packages on RedHat family
+  when: ansible_facts['os_family'] == 'RedHat'
+  block:
+    - name: Install RedHat system dependencies and Java 17
+      ansible.builtin.dnf:
+        name: "{{ base_packages }}"
+        state: present
+
+    - name: Install Python 3.11 on RedHat
+      ansible.builtin.dnf:
+        name:
+          - python3.11
+          - python3.11-devel
+        state: present
+
+    - name: Check if PostgreSQL data directory is initialized
+      ansible.builtin.stat:
+        path: /var/lib/pgsql/data/PG_VERSION
+      register: pg_data_init
+
+    - name: Initialize PostgreSQL database on RedHat
+      ansible.builtin.command: postgresql-setup --initdb
+      when: run_local_db_services | bool and not pg_data_init.stat.exists
+
+- name: Ensure local PostgreSQL and Redis are started when co-located
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  when: run_local_db_services | bool
+  loop:
+    - "{{ postgresql_service_name }}"
+    - "{{ redis_service_name }}"
+
+- name: Check if Poetry is installed
+  ansible.builtin.stat:
+    path: "/home/{{ app_user }}/.local/bin/poetry"
+  register: poetry_bin
+
+- name: Install Poetry for app user
+  ansible.builtin.shell: curl -sSL https://install.python-poetry.org | python3 -
+  args:
+    creates: "/home/{{ app_user }}/.local/bin/poetry"
+  become_user: "{{ app_user }}"
+  when: not poetry_bin.stat.exists
+
+- name: Clone Attendance API repository
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ app_dir }}"
+    version: "{{ repo_version }}"
+    force: true
+  become_user: "{{ app_user }}"
+
+- name: Create PostgreSQL user on remote DB host if co-located
+  ansible.builtin.shell: >
+    psql -tc "SELECT 1 FROM pg_roles WHERE rolname='{{ db_user }}'" | grep -q 1 ||
+    psql -c "CREATE USER {{ db_user }} WITH PASSWORD '{{ db_password }}';"
+  become_user: postgres
+  when: run_local_db_services | bool
+
+- name: Create PostgreSQL database on remote DB host if co-located
+  ansible.builtin.shell: >
+    psql -tc "SELECT 1 FROM pg_database WHERE datname='{{ db_name }}'" | grep -q 1 ||
+    psql -c "CREATE DATABASE {{ db_name }} OWNER {{ db_user }};"
+  become_user: postgres
+  when: run_local_db_services | bool
+
+- name: Grant database privileges if co-located
+  ansible.builtin.shell: >
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE {{ db_name }} TO {{ db_user }};"
+  become_user: postgres
+  when: run_local_db_services | bool
+
+- name: Write config.yaml
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ app_dir }}/config.yaml"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0640"
+  notify: Reload systemd and restart attendance-api
+
+- name: Configure Python 3.11 and install Poetry dependencies
+  ansible.builtin.shell: |
+    export PATH="/home/{{ app_user }}/.local/bin:$PATH"
+    poetry env use python3.11
+    poetry install --no-interaction
+    poetry add gunicorn --no-interaction
+  args:
+    chdir: "{{ app_dir }}"
+  become_user: "{{ app_user }}"
+
+- name: Resolve gunicorn binary path inside Poetry virtualenv
+  ansible.builtin.shell: |
+    export PATH="/home/{{ app_user }}/.local/bin:$PATH"
+    poetry run which gunicorn
+  args:
+    chdir: "{{ app_dir }}"
+  register: gunicorn_bin_path
+  become_user: "{{ app_user }}"
+  changed_when: false
+
+- name: Check installed Liquibase version
+  ansible.builtin.shell: liquibase --version || true
+  register: liquibase_check
+  changed_when: false
+
+- name: Download and install Liquibase
+  when: liquibase_version not in liquibase_check.stdout
+  block:
+    - name: Download Liquibase archive
+      ansible.builtin.get_url:
+        url: "https://github.com/liquibase/liquibase/releases/download/v{{ liquibase_version }}/liquibase-{{ liquibase_version }}.tar.gz"
+        dest: "/tmp/liquibase-{{ liquibase_version }}.tar.gz"
+        mode: "0644"
+
+    - name: Ensure Liquibase directory exists
+      ansible.builtin.file:
+        path: "{{ liquibase_install_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Extract Liquibase archive
+      ansible.builtin.unarchive:
+        src: "/tmp/liquibase-{{ liquibase_version }}.tar.gz"
+        dest: "{{ liquibase_install_dir }}"
+        remote_src: true
+
+    - name: Symlink Liquibase into /usr/local/bin
+      ansible.builtin.file:
+        src: "{{ liquibase_install_dir }}/liquibase"
+        dest: /usr/local/bin/liquibase
+        state: link
+
+- name: Write liquibase.properties
+  ansible.builtin.template:
+    src: liquibase.properties.j2
+    dest: "{{ app_dir }}/liquibase.properties"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0640"
+
+- name: Run Liquibase migrations
+  ansible.builtin.command:
+    cmd: liquibase --defaultsFile=liquibase.properties update
+    chdir: "{{ app_dir }}"
+  become_user: "{{ app_user }}"
+  run_once: true
+  register: liquibase_update
+  changed_when: "'Database is up to date' not in liquibase_update.stdout"
+
+- name: Install systemd service file for Attendance API
+  ansible.builtin.template:
+    src: attendance-api.service.j2
+    dest: /etc/systemd/system/attendance-api.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd and restart attendance-api
+
+- name: Flush handlers before health check
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for Attendance API health endpoint
+  ansible.builtin.uri:
+    url: "{{ health_url }}"
+    status_code: 200
+  register: health_res
+  retries: 10
+  delay: 3
+  until: health_res.status == 200

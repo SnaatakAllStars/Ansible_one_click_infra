@@ -5,3 +5,8 @@ frontend_repo_url: "https://github.com/OT-MICROSERVICES/frontend.git"
 frontend_repo_version: "main"
 frontend_port: 3000
 nodejs_major_version: "20"
+# Prefix added to API calls so they match the ALB listener rules (empty = do not change the code)
+frontend_api_prefix: "/api/v1"
+# The web server no longer runs as root
+frontend_user: nobody
+frontend_group: "{{ 'nogroup' if ansible_os_family == 'Debian' else 'nobody' }}"

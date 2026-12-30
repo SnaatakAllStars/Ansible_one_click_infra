@@ -7,10 +7,7 @@ base_packages:
   - gcc
   - make
   - libpq-devel
-  - postgresql-server
-  - postgresql-contrib
   - postgresql
-  - redis
   - java-17-openjdk-devel
   - openssl-devel
   - zlib-devel
@@ -18,3 +15,8 @@ base_packages:
   - readline-devel
   - sqlite-devel
   - libffi-devel
+# Installed only when run_local_db_services is true
+local_db_packages:
+  - postgresql-server
+  - postgresql-contrib
+  - redis

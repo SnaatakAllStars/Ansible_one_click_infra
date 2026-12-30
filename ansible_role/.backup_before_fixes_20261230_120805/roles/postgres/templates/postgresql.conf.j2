@@ -1,0 +1,7 @@
+# Managed by Ansible - OTMS settings, loaded through include_dir 'conf.d'
+listen_addresses = '{{ postgres_listen_addresses }}'
+port = {{ postgres_port }}
+max_connections = {{ postgres_max_connections }}
+shared_buffers = {{ postgres_shared_buffers }}
+timezone = '{{ postgres_timezone }}'
+password_encryption = '{{ postgres_auth_method }}'

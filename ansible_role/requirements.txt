@@ -1,0 +1,6 @@
+# Python packages needed on the CONTROL machine
+ansible-core>=2.15
+boto3
+botocore
+ansible-lint
+yamllint

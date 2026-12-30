@@ -1,0 +1,32 @@
+---
+deploy_env: dev
+aws_region: ap-south-1
+
+ssh_key_path: "/home/ritu/Attendance+api+role/attendance-ansible/Allstar.pem"
+bastion_user: "ubuntu"
+bastion_ip: "{{ hostvars[groups['service_bastion'][0]]['ec2_public_ip'] if (groups['service_bastion'] | default([]) | length > 0) else '127.0.0.1' }}"
+
+ansible_ssh_private_key_file: "{{ ssh_key_path }}"
+ansible_ssh_common_args: >-
+  -o StrictHostKeyChecking=accept-new
+  -o ProxyCommand="ssh -i {{ ssh_key_path }} -o StrictHostKeyChecking=accept-new -W %h:%p {{ bastion_user }}@{{ bastion_ip }}"
+
+# Dynamic database private IP resolution from EC2 tags
+postgres_private_ip: "{{ hostvars[(groups['service_postgres'] | default([]) + groups['service_postgresql'] | default([]))[0]]['ansible_host'] if ((groups['service_postgres'] | default([]) + groups['service_postgresql'] | default([])) | default([]) | length > 0) else '127.0.0.1' }}"
+redis_private_ip: "{{ hostvars[groups['service_redis'][0]]['ansible_host'] if (groups['service_redis'] | default([]) | length > 0) else '127.0.0.1' }}"
+scylla_private_ip: "{{ hostvars[groups['service_scylladb'][0]]['ansible_host'] if (groups['service_scylladb'] | default([]) | length > 0) else '127.0.0.1' }}"
+
+# Shared service credentials (use Ansible Vault in production)
+otms_pg_db: "attendance_db"
+otms_pg_user: "attendance_user"
+otms_pg_password: "attendance_password"
+otms_pg_port: 5432
+
+otms_redis_port: 6379
+otms_redis_password: ""
+
+otms_scylla_keyspace: "employee_db"
+otms_scylla_port: 9042
+otms_scylla_datacenter: "datacenter1"
+otms_scylla_user: ""
+otms_scylla_password: ""

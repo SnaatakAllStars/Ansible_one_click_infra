@@ -1,7 +1,7 @@
 ---
 - name: Resolve PostgreSQL private IP from AWS EC2 (postgresql/postgres tag)
   ansible.builtin.command: >
-    aws ec2 describe-instances --region ap-south-1
+    aws ec2 describe-instances --region {{ aws_region }}
     --filters "Name=instance-state-name,Values=running" "Name=tag:Service,Values=postgresql,postgres"
     --query "Reservations[0].Instances[0].PrivateIpAddress"
     --output text
@@ -17,7 +17,7 @@
 
 - name: Resolve Redis private IP from AWS EC2 (redis tag)
   ansible.builtin.command: >
-    aws ec2 describe-instances --region ap-south-1
+    aws ec2 describe-instances --region {{ aws_region }}
     --filters "Name=instance-state-name,Values=running" "Name=tag:Service,Values=redis"
     --query "Reservations[0].Instances[0].PrivateIpAddress"
     --output text
@@ -55,7 +55,13 @@
   block:
     - name: Install Ubuntu system dependencies and Java 17
       ansible.builtin.apt:
-        name: "{{ base_packages }}"
+        name: "{{ base_packages + (local_db_packages if run_local_db_services | bool else []) }}"
+        state: present
+        update_cache: true
+
+    - name: Install python3-debian (needed by deb822_repository)
+      ansible.builtin.apt:
+        name: python3-debian
         state: present
         update_cache: true
 
@@ -82,7 +88,7 @@
   block:
     - name: Install RedHat system dependencies and Java 17
       ansible.builtin.dnf:
-        name: "{{ base_packages }}"
+        name: "{{ base_packages + (local_db_packages if run_local_db_services | bool else []) }}"
         state: present
 
     - name: Install Python 3.11 on RedHat
@@ -117,7 +123,7 @@
   register: poetry_bin
 
 - name: Install Poetry for app user
-  ansible.builtin.shell: curl -sSL https://install.python-poetry.org | python3 -
+  ansible.builtin.shell: curl -sSL https://install.python-poetry.org | POETRY_VERSION={{ poetry_version }} python3 -
   args:
     creates: "/home/{{ app_user }}/.local/bin/poetry"
   become_user: "{{ app_user }}"
@@ -158,13 +164,14 @@
     owner: "{{ app_user }}"
     group: "{{ app_group }}"
     mode: "0640"
+  no_log: true
   notify: Reload systemd and restart attendance-api
 
 - name: Configure Python 3.11 and install Poetry dependencies
   ansible.builtin.shell: |
     export PATH="/home/{{ app_user }}/.local/bin:$PATH"
     poetry env use python3.11
-    poetry install --no-interaction
+    poetry install --no-root --no-interaction
     poetry add gunicorn --no-interaction
   args:
     chdir: "{{ app_dir }}"
@@ -219,6 +226,7 @@
     owner: "{{ app_user }}"
     group: "{{ app_group }}"
     mode: "0640"
+  no_log: true
 
 - name: Run Liquibase migrations
   ansible.builtin.command:

@@ -1,0 +1,12 @@
+---
+postgres_max_connections: "{{ postgres_envs[deploy_env].max_connections }}"
+postgres_shared_buffers: "{{ postgres_envs[deploy_env].shared_buffers }}"
+postgres_db_name: "{{ otms_pg_db }}"
+postgres_db_user: "{{ otms_pg_user }}"
+postgres_db_password: "{{ otms_pg_password }}"
+postgres_hba_entries:
+  - type: host
+    database: "{{ otms_pg_db }}"
+    user: "{{ otms_pg_user }}"
+    address: "10.0.0.0/16"
+    method: scram-sha-256

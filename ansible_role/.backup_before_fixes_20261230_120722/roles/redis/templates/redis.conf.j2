@@ -1,0 +1,13 @@
+bind {{ redis_bind_interface }}
+port {{ redis_port }}
+timeout {{ redis_timeout }}
+loglevel {{ redis_loglevel }}
+logfile {{ redis_logfile }}
+databases {{ redis_databases }}
+dir {{ redis_dir }}
+maxmemory {{ redis_maxmemory }}
+maxmemory-policy {{ redis_maxmemory_policy }}
+appendonly {{ redis_appendonly }}
+{% for s in redis_save %}
+save {{ s }}
+{% endfor %}

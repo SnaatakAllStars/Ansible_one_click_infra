@@ -1,0 +1,15 @@
+[Unit]
+Description=OTMS React Frontend (serve)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory={{ frontend_app_dir }}
+ExecStart=/usr/bin/serve -s build -l {{ frontend_port }}
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

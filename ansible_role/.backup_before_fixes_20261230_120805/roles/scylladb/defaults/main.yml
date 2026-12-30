@@ -1,0 +1,13 @@
+---
+scylla_version: "2025.1"
+scylla_cluster_name: "otms-cluster"
+scylla_listen_address: "{{ ansible_default_ipv4.address }}"
+scylla_rpc_address: "{{ ansible_default_ipv4.address }}"
+scylla_seeds: "{{ ansible_default_ipv4.address }}"
+scylla_port: 9042
+scylla_keyspace: "employee_db"
+scylla_replication_factor: 1
+# Repo signing keys (5.x key + 2024/2025 key)
+scylla_gpg_keys:
+  - d0a112e067426ab2
+  - a43e06657bac99e3

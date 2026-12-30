@@ -1,0 +1,25 @@
+---
+repo_url: https://github.com/OT-MICROSERVICES/attendance-api.git
+repo_version: main
+
+app_bind: "0.0.0.0:8081"
+app_module: "app:app"
+log_config_file: "log.conf"
+health_url: "http://localhost:8081/api/v1/attendance/health"
+
+run_local_db_services: false
+
+db_name: attendance_db
+db_user: attendance_user
+db_password: attendance_password
+db_host: localhost
+db_port: 5432
+
+redis_host: localhost
+redis_port: 6379
+redis_password: ""
+
+liquibase_version: "4.33.0"
+liquibase_install_dir: /opt/liquibase
+liquibase_changelog: "migration/db.changelog-master.xml"
+poetry_version: "1.8.3"

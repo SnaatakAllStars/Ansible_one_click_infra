@@ -1,0 +1,22 @@
+---
+postgresql_service_name: postgresql
+redis_service_name: redis-server
+base_packages:
+  - git
+  - curl
+  - build-essential
+  - libpq-dev
+  - postgresql-client
+  - openjdk-17-jdk
+  - libssl-dev
+  - zlib1g-dev
+  - libbz2-dev
+  - libreadline-dev
+  - libsqlite3-dev
+  - libffi-dev
+  - software-properties-common
+# Installed only when run_local_db_services is true
+local_db_packages:
+  - postgresql
+  - postgresql-contrib
+  - redis-server

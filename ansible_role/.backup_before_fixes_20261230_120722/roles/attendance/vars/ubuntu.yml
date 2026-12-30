@@ -1,0 +1,20 @@
+---
+postgresql_service_name: postgresql
+redis_service_name: redis-server
+base_packages:
+  - git
+  - curl
+  - build-essential
+  - libpq-dev
+  - postgresql
+  - postgresql-contrib
+  - postgresql-client
+  - redis-server
+  - openjdk-17-jdk
+  - libssl-dev
+  - zlib1g-dev
+  - libbz2-dev
+  - libreadline-dev
+  - libsqlite3-dev
+  - libffi-dev
+  - software-properties-common

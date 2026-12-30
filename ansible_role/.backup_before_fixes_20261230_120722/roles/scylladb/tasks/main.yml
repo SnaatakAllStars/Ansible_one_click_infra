@@ -68,6 +68,22 @@
     mode: "0644"
   notify: Restart scylla-server
 
+- name: Configure ScyllaDB dev-mode and memory limits
+  ansible.builtin.copy:
+    dest: "{{ item.dest }}"
+    content: "{{ item.content }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - dest: /etc/scylla.d/dev-mode.conf
+      content: 'DEV_MODE="--developer-mode=1"'
+    - dest: /etc/scylla.d/memory.conf
+      content: 'MEM_CONF="--memory 512M"'
+    - dest: /etc/scylla.d/cpuset.conf
+      content: 'CPUSET="--smp 1"'
+  notify: Restart scylla-server
+
 - name: Enable and start scylla-server
   ansible.builtin.systemd:
     name: scylla-server

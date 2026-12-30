@@ -33,6 +33,7 @@
 
 - name: Verify Redis responds
   ansible.builtin.command: "redis-cli -p {{ redis_port }} ping"
+  environment: "{{ {'REDISCLI_AUTH': redis_password} if (redis_password | default('')) | length > 0 else {} }}"
   register: ping_out
   changed_when: false
   failed_when: "'PONG' not in ping_out.stdout"

@@ -1,7 +1,7 @@
 ---
 - name: Resolve ScyllaDB private IP from AWS EC2 (scylladb/scylla tag)
   ansible.builtin.command: >
-    aws ec2 describe-instances --region ap-south-1
+    aws ec2 describe-instances --region {{ aws_region }}
     --filters "Name=instance-state-name,Values=running" "Name=tag:Service,Values=scylladb,scylla"
     --query "Reservations[0].Instances[0].PrivateIpAddress"
     --output text
@@ -16,7 +16,7 @@
 
 - name: Resolve Redis private IP from AWS EC2 (redis tag)
   ansible.builtin.command: >
-    aws ec2 describe-instances --region ap-south-1
+    aws ec2 describe-instances --region {{ aws_region }}
     --filters "Name=instance-state-name,Values=running" "Name=tag:Service,Values=redis"
     --query "Reservations[0].Instances[0].PrivateIpAddress"
     --output text

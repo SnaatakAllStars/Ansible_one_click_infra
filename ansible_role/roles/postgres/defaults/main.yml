@@ -14,7 +14,7 @@ postgres_envs:
     shared_buffers: "128MB"
     db_name: "dev_app_db"
     db_user: "dev_app_user"
-    db_password: "DevChangeMeStrongPass"
+    db_password: "attendance_password"
     hba_entries:
       - type: host
         database: dev_app_db
@@ -26,7 +26,7 @@ postgres_envs:
     shared_buffers: "256MB"
     db_name: "staging_app_db"
     db_user: "staging_app_user"
-    db_password: "StagingChangeMeStrongPass"
+    db_password: "attendance_password"
     hba_entries:
       - type: host
         database: staging_app_db
@@ -38,7 +38,7 @@ postgres_envs:
     shared_buffers: "256MB"
     db_name: "prod_app_db"
     db_user: "prod_app_user"
-    db_password: "ProdChangeMeStrongPass"
+    db_password: "attendance_password"
     hba_entries:
       - type: host
         database: prod_app_db

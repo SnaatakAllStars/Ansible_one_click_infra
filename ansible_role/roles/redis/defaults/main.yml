@@ -23,3 +23,4 @@ redis_envs:
     maxmemory: "4gb"
     maxmemory_policy: "noeviction"
     appendonly: "yes"
+redis_password: ""

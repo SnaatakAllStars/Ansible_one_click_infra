@@ -1,0 +1,81 @@
+---
+- name: Load OS vars
+  ansible.builtin.include_vars: "{{ ansible_os_family }}.yml"
+
+- name: Install PostgreSQL packages (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name: "{{ postgres_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_os_family == "Debian"
+
+- name: Install PostgreSQL packages (RedHat)
+  ansible.builtin.dnf:
+    name: "{{ postgres_packages }}"
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Initialize PostgreSQL data directory (RedHat)
+  ansible.builtin.command: postgresql-setup --initdb
+  args:
+    creates: /var/lib/pgsql/data/PG_VERSION
+  when: ansible_os_family == "RedHat"
+
+- name: Create conf.d directory for OTMS settings
+  ansible.builtin.file:
+    path: "{{ postgres_conf_dir }}/conf.d"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0755"
+
+- name: Make postgresql.conf load conf.d
+  ansible.builtin.lineinfile:
+    path: "{{ postgres_conf_dir }}/postgresql.conf"
+    regexp: '^\s*include_dir\s*='
+    line: "include_dir = 'conf.d'"
+  notify: Restart PostgreSQL service
+
+- name: Deploy OTMS PostgreSQL settings
+  ansible.builtin.template:
+    src: postgresql.conf.j2
+    dest: "{{ postgres_conf_dir }}/conf.d/99-otms.conf"
+    owner: postgres
+    group: postgres
+    mode: "0644"
+  notify: Restart PostgreSQL service
+
+- name: Deploy pg_hba.conf
+  ansible.builtin.template:
+    src: pg_hba.conf.j2
+    dest: "{{ postgres_conf_dir }}/pg_hba.conf"
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  notify: Restart PostgreSQL service
+
+- name: Enable and start PostgreSQL
+  ansible.builtin.service:
+    name: "{{ postgres_service_name }}"
+    state: started
+    enabled: true
+
+- name: Flush handlers before creating the database
+  ansible.builtin.meta: flush_handlers
+
+- name: Create application database user
+  community.postgresql.postgresql_user:
+    name: "{{ postgres_db_user }}"
+    password: "{{ postgres_db_password }}"
+  become: true
+  become_user: postgres
+  no_log: true
+
+- name: Create application database
+  community.postgresql.postgresql_db:
+    name: "{{ postgres_db_name }}"
+    owner: "{{ postgres_db_user }}"
+    encoding: UTF8
+  become: true
+  become_user: postgres

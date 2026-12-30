@@ -8,5 +8,5 @@ postgres_hba_entries:
   - type: host
     database: "{{ otms_pg_db }}"
     user: "{{ otms_pg_user }}"
-    address: "10.0.0.0/16"
+    address: "{{ otms_vpc_cidr }}"
     method: scram-sha-256
