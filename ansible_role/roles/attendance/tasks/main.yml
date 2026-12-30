@@ -225,6 +225,7 @@
     cmd: liquibase --defaultsFile=liquibase.properties update
     chdir: "{{ app_dir }}"
   become_user: "{{ app_user }}"
+  run_once: true
   register: liquibase_update
   changed_when: "'Database is up to date' not in liquibase_update.stdout"
 

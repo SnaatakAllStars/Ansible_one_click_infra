@@ -8,7 +8,7 @@ User={{ app_user }}
 Group={{ app_group }}
 WorkingDirectory={{ app_dir }}
 
-ExecStart={{ salary_java_home }}/bin/java -jar {{ app_dir }}/{{ app_jar }} --spring.config.location=file:{{ app_dir }}/deployment-config/application.yml
+ExecStart={{ salary_java_home }}/bin/java -Xms128m -Xmx384m -jar {{ app_dir }}/{{ app_jar }} --spring.config.location=file:{{ app_dir }}/deployment-config/application.yml
 
 Restart=always
 RestartSec=5

@@ -2,10 +2,10 @@
 repo_url: https://github.com/OT-MICROSERVICES/attendance-api.git
 repo_version: main
 
-app_bind: "0.0.0.0:8080"
+app_bind: "0.0.0.0:8081"
 app_module: "app:app"
 log_config_file: "log.conf"
-health_url: "http://localhost:8080/api/v1/attendance/health"
+health_url: "http://localhost:8081/api/v1/attendance/health"
 
 run_local_db_services: false
 

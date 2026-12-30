@@ -13,4 +13,10 @@ native_transport_port: {{ scylla_port }}
 endpoint_snitch: GossipingPropertyFileSnitch
 api_address: 127.0.0.1
 api_port: 10000
-developer_mode: true
+data_file_directories:
+  - /var/lib/scylla/data
+commitlog_directory: /var/lib/scylla/commitlog
+schema_commitlog_directory: /var/lib/scylla/commitlog/schema
+hints_directory: /var/lib/scylla/hints
+view_hints_directory: /var/lib/scylla/view_hints
+force_schema_commit_log: true

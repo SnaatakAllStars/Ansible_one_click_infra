@@ -1,15 +1,15 @@
 [Unit]
-Description=OTMS Frontend Service
+Description=OTMS React Frontend (serve)
 After=network.target
 
 [Service]
 Type=simple
+User=root
 WorkingDirectory={{ frontend_app_dir }}
-Environment=PORT={{ frontend_port }}
-Environment=NODE_OPTIONS=--openssl-legacy-provider
 ExecStart=/usr/bin/serve -s build -l {{ frontend_port }}
 Restart=always
 RestartSec=5
+Environment=NODE_ENV=production
 
 [Install]
 WantedBy=multi-user.target

@@ -1,4 +1,47 @@
 ---
+- name: Resolve ScyllaDB private IP from AWS EC2 (scylladb/scylla tag)
+  ansible.builtin.command: >
+    aws ec2 describe-instances --region ap-south-1
+    --filters "Name=instance-state-name,Values=running" "Name=tag:Service,Values=scylladb,scylla"
+    --query "Reservations[0].Instances[0].PrivateIpAddress"
+    --output text
+  delegate_to: localhost
+  run_once: true
+  become: false
+  register: aws_scylla_ip
+  changed_when: false
+  failed_when: false
+  when:
+    - groups['service_scylladb'] | default([]) | length == 0
+
+- name: Resolve Redis private IP from AWS EC2 (redis tag)
+  ansible.builtin.command: >
+    aws ec2 describe-instances --region ap-south-1
+    --filters "Name=instance-state-name,Values=running" "Name=tag:Service,Values=redis"
+    --query "Reservations[0].Instances[0].PrivateIpAddress"
+    --output text
+  delegate_to: localhost
+  run_once: true
+  become: false
+  register: aws_redis_ip
+  changed_when: false
+  failed_when: false
+  when:
+    - groups['service_redis'] | default([]) | length == 0
+
+- name: Set effective scylla_host and redis_host from inventory or AWS lookup
+  ansible.builtin.set_fact:
+    scylla_host: >-
+      {{
+        (groups['service_scylladb'] | default([]) | map('extract', hostvars, 'ansible_host') | first)
+        | default((aws_scylla_ip.stdout | default('') | trim) if (aws_scylla_ip.stdout | default('') | trim) not in ['', 'None'] else scylla_host)
+      }}
+    redis_host: >-
+      {{
+        (groups['service_redis'] | default([]) | map('extract', hostvars, 'ansible_host') | first)
+        | default((aws_redis_ip.stdout | default('') | trim) if (aws_redis_ip.stdout | default('') | trim) not in ['', 'None'] else redis_host)
+      }}
+
 - name: Check supported OS and architecture
   ansible.builtin.assert:
     that:
@@ -96,6 +139,7 @@
   args:
     chdir: "{{ app_dir }}"
   become_user: "{{ app_user }}"
+  run_once: true
   register: migration_result
   changed_when: "'no change' not in (migration_result.stdout ~ migration_result.stderr)"
   no_log: "{{ scylla_user | length > 0 }}"
@@ -111,6 +155,7 @@
     chdir: "{{ app_dir }}"
   environment:
     JAVA_HOME: "{{ salary_java_home }}"
+    MAVEN_OPTS: "-Xmx512m -XX:+UseSerialGC"
   become_user: "{{ app_user }}"
   when: salary_repo.changed or not salary_jar.stat.exists
   notify: Reload systemd and restart salary-api

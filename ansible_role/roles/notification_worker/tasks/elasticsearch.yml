@@ -79,19 +79,18 @@
     sysctl --system
   changed_when: true
 
-- name: Enforce 256MB JVM heap for t3.micro
-  ansible.builtin.shell: |
-    sed -i 's/^-Xm/# -Xm/' /etc/elasticsearch/jvm.options
-    mkdir -p /etc/elasticsearch/jvm.options.d
-    printf -- '-Xms256m\n-Xmx256m\n' > /etc/elasticsearch/jvm.options.d/heap.options
-  changed_when: true
+- name: Comment out default heap flags in jvm.options
+  ansible.builtin.replace:
+    path: /etc/elasticsearch/jvm.options
+    regexp: '^(-Xm[sx].*)$'
+    replace: '# \1'
+  notify: Restart elasticsearch
 
 - name: Enable and start Elasticsearch service
   ansible.builtin.systemd:
     name: elasticsearch
     enabled: true
     state: started
-    enabled: true
     daemon_reload: true
 
 - name: Flush handlers before Elasticsearch port check

@@ -7,7 +7,7 @@
       - ca-certificates
     state: present
     update_cache: true
-  when: ansible_os_family == "Debian"
+  when: ansible_facts['os_family'] == "Debian"
 
 - name: Install prerequisites (RedHat)
   ansible.builtin.dnf:
@@ -16,21 +16,21 @@
       - git
       - ca-certificates
     state: present
-  when: ansible_os_family == "RedHat"
+  when: ansible_facts['os_family'] == "RedHat"
 
 - name: Setup NodeSource repo (Debian/Ubuntu)
   ansible.builtin.shell: |
     curl -fsSL https://deb.nodesource.com/setup_{{ nodejs_major_version }}.x | bash -
   args:
     creates: /etc/apt/sources.list.d/nodesource.list
-  when: ansible_os_family == "Debian"
+  when: ansible_facts['os_family'] == "Debian"
 
 - name: Setup NodeSource repo (RedHat)
   ansible.builtin.shell: |
     curl -fsSL https://rpm.nodesource.com/setup_{{ nodejs_major_version }}.x | bash -
   args:
     creates: /etc/yum.repos.d/nodesource-nodejs.repo
-  when: ansible_os_family == "RedHat"
+  when: ansible_facts['os_family'] == "RedHat"
 
 - name: Install Node.js
   ansible.builtin.package:
@@ -44,6 +44,13 @@
     version: "{{ frontend_repo_version }}"
     force: true
   notify: Restart otms-frontend
+
+- name: Convert hardcoded localhost backend URLs to relative paths for ALB routing
+  ansible.builtin.shell: |
+    find "{{ frontend_app_dir }}" -maxdepth 4 \( -path "*/node_modules" -o -path "*/.git" -o -path "*/build" \) -prune -o \
+      -type f \( -name "*.js" -o -name "*.jsx" -o -name "*.ts" -o -name "*.tsx" -o -name ".env*" \) \
+      -exec sed -i -E 's#http://(localhost|127\.0\.0\.1):(8080|8081|8082)##g' {} +
+  changed_when: true
 
 - name: Create 2GB swapfile for t3.micro build stability
   ansible.builtin.shell: |
@@ -85,9 +92,21 @@
     - Reload systemd
     - Restart otms-frontend
 
+- name: Flush handlers before health check
+  ansible.builtin.meta: flush_handlers
+
 - name: Ensure frontend service is started and enabled
   ansible.builtin.systemd:
     name: "{{ frontend_app_name }}"
     state: started
     enabled: true
     daemon_reload: true
+
+- name: Verify frontend responds on port 3000
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ frontend_port }}"
+    status_code: 200
+  register: frontend_health
+  retries: 10
+  delay: 3
+  until: frontend_health.status | default(0) == 200
