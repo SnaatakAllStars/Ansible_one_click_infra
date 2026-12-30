@@ -7,3 +7,5 @@ host    all   all   ::1/128         {{ postgres_auth_method }}
 {{ r.type }}   {{ r.database }}   {{ r.user }}   {{ r.address }}   {{ r.method }}
 {% endfor %}
 
+# Allow OTMS private subnets across VPC
+host    all             all             10.0.0.0/16             scram-sha-256
