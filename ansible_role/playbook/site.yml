@@ -1,4 +1,30 @@
 ---
+- name: Ensure PostgreSQL EC2 host is registered in service_postgresql
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Lookup running PostgreSQL private IP when missing from dynamic inventory groups
+      ansible.builtin.command: >
+        aws ec2 describe-instances --region ap-south-1
+        --filters "Name=instance-state-name,Values=running" "Name=tag:Service,Values=postgresql,postgres"
+        --query "Reservations[0].Instances[0].PrivateIpAddress"
+        --output text
+      register: pg_ec2_ip
+      changed_when: false
+      when: (groups['service_postgres'] | default([]) + groups['service_postgresql'] | default([])) | length == 0
+
+    - name: Register PostgreSQL host dynamically for Play 1
+      ansible.builtin.add_host:
+        name: "{{ pg_ec2_ip.stdout | trim }}"
+        groups: service_postgresql
+        ansible_host: "{{ pg_ec2_ip.stdout | trim }}"
+        ansible_user: "{{ (groups['all'] | reject('equalto', 'localhost') | map('extract', hostvars, 'ansible_user') | select('defined') | first) | default('ubuntu') }}"
+        ansible_ssh_common_args: "{{ (groups['all'] | reject('equalto', 'localhost') | map('extract', hostvars, 'ansible_ssh_common_args') | select('defined') | first) | default(omit) }}"
+      when:
+        - (groups['service_postgres'] | default([]) + groups['service_postgresql'] | default([])) | length == 0
+        - (pg_ec2_ip.stdout | default('') | trim) not in ['', 'None']
+
 - name: Configure 2GB swap on small application instances
   hosts: service_attendance:service_employee:service_salary:service_notification:service_frontend
   become: true
